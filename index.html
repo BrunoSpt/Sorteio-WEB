@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Sorteio Online</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎁</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f7f1e8;
+    --card: #fffdf9;
+    --ink: #2b1d1a;
+    --muted: #7a6a63;
+    --line: #e7dccf;
+    --accent: #b3261e;
+    --accent-dark: #8c1c16;
+    --green: #1f6b4a;
+    --gold: #d4a017;
+    --radius: 16px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    font-family: "Inter", system-ui, sans-serif;
+    background: var(--bg);
+    background-image: radial-gradient(circle at 15% 10%, #f3e2cf 0, transparent 40%),
+                      radial-gradient(circle at 90% 90%, #efd9d2 0, transparent 40%);
+    color: var(--ink);
+    min-height: 100vh;
+    line-height: 1.5;
+  }
+  main { max-width: 640px; margin: 0 auto; padding: 32px 18px 64px; }
+  h1, h2, .display { font-family: "Fraunces", Georgia, serif; letter-spacing: -0.01em; }
+  header { text-align: center; margin-bottom: 24px; }
+  header h1 { font-size: clamp(2rem, 6vw, 2.8rem); margin: 0; font-weight: 800; }
+  header h1 span { color: var(--accent); }
+  header p { margin: 6px 0 0; color: var(--muted); }
+
+  .tabs { display: flex; gap: 6px; background: #efe5d8; padding: 5px; border-radius: 999px; margin-bottom: 20px; }
+  .tabs button {
+    flex: 1; border: 0; background: transparent; padding: 10px 8px; border-radius: 999px;
+    font: 600 0.92rem "Inter", sans-serif; color: var(--muted); cursor: pointer;
+  }
+  .tabs button[aria-selected="true"] { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; box-shadow: 0 6px 24px rgba(80, 40, 20, .06); }
+  .card + .card { margin-top: 16px; }
+  .card h2 { margin: 0 0 4px; font-size: 1.35rem; }
+  .card > p.sub { margin: 0 0 18px; color: var(--muted); font-size: .93rem; }
+
+  label { display: block; font-weight: 600; font-size: .9rem; margin: 14px 0 6px; }
+  label small { font-weight: 400; color: var(--muted); }
+  input, textarea, select {
+    width: 100%; font: inherit; color: inherit; background: #fff; border: 1px solid var(--line);
+    border-radius: 10px; padding: 10px 12px; outline: none;
+  }
+  input:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(179,38,30,.12); }
+  textarea { min-height: 150px; resize: vertical; }
+  textarea.small { min-height: 80px; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  details { margin-top: 16px; border-top: 1px dashed var(--line); padding-top: 12px; }
+  summary { cursor: pointer; font-weight: 600; font-size: .9rem; color: var(--muted); }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    border: 0; border-radius: 12px; padding: 12px 18px; font: 600 1rem "Inter", sans-serif;
+    cursor: pointer; background: var(--accent); color: #fff; text-decoration: none;
+    transition: transform .08s, background .15s;
+  }
+  .btn:hover { background: var(--accent-dark); }
+  .btn:active { transform: scale(.98); }
+  .btn.block { width: 100%; margin-top: 20px; }
+  .btn.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+  .btn.ghost:hover { background: #f4ece2; }
+  .btn.sm { padding: 7px 11px; font-size: .85rem; border-radius: 9px; }
+  .btn.wa { background: #1f8f4e; }
+  .btn.wa:hover { background: #18723e; }
+
+  .error { background: #fde8e6; color: var(--accent-dark); border-radius: 10px; padding: 10px 12px; margin-top: 14px; font-size: .92rem; }
+  .note { background: #fff6dc; border: 1px solid #f0dfa8; border-radius: 10px; padding: 10px 12px; font-size: .9rem; margin: 0 0 16px; }
+  .hidden { display: none !important; }
+
+  .links { list-style: none; padding: 0; margin: 0; }
+  .links li { display: flex; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .links li:last-child { border-bottom: 0; }
+  .links .name { flex: 1; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .links li.done .name::after { content: " ✓"; color: var(--green); }
+
+  .results { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+  .chip { background: #fbeae7; color: var(--accent-dark); padding: 8px 14px; border-radius: 999px; font-weight: 600; animation: pop .35s ease both; }
+  .teams { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; margin-top: 18px; }
+  .team { border: 1px solid var(--line); border-radius: 12px; padding: 12px; animation: pop .35s ease both; }
+  .team h3 { margin: 0 0 6px; font-size: 1rem; color: var(--accent); }
+  .team ul { margin: 0; padding-left: 18px; }
+  .rolling { font-family: "Fraunces", serif; font-size: 1.6rem; text-align: center; margin-top: 18px; color: var(--muted); min-height: 2.2rem; }
+
+  /* Reveal */
+  .reveal { text-align: center; padding: 34px 22px; }
+  .reveal .tag { display: inline-block; font-size: .8rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); background: #fbeae7; padding: 4px 12px; border-radius: 999px; }
+  .reveal h2 { font-size: 2rem; margin: 14px 0 4px; }
+  .gift { font-size: 4.5rem; margin: 18px 0 6px; display: inline-block; }
+  .gift.shake { animation: shake .6s ease-in-out 2; }
+  .target { font-family: "Fraunces", serif; font-size: clamp(2.2rem, 9vw, 3.4rem); font-weight: 800; color: var(--accent); margin: 4px 0 10px; animation: pop .5s ease both; word-break: break-word; }
+  .meta { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin: 16px 0 0; }
+  .meta span { background: #f4ece2; border-radius: 999px; padding: 6px 12px; font-size: .9rem; }
+  .msg { margin-top: 16px; font-style: italic; color: var(--muted); white-space: pre-wrap; }
+  footer { text-align: center; color: var(--muted); font-size: .8rem; margin-top: 28px; }
+  footer a { color: inherit; }
+
+  .confetti { position: fixed; top: -12px; width: 9px; height: 14px; pointer-events: none; z-index: 10; animation: fall linear forwards; }
+
+  @keyframes pop { from { transform: scale(.7); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  @keyframes shake { 0%,100% { transform: rotate(0); } 25% { transform: rotate(-12deg); } 75% { transform: rotate(12deg); } }
+  @keyframes fall { to { transform: translateY(105vh) rotate(720deg); opacity: .8; } }
+  @media (max-width: 480px) { .row { grid-template-columns: 1fr; } .links li { flex-wrap: wrap; } .links .name { flex-basis: 100%; } }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+</style>
+</head>
+<body>
+<main>
+
+  <!-- ======== Tela do participante (link recebido) ======== -->
+  <section id="view-reveal" class="hidden">
+    <div class="card reveal">
+      <span class="tag" id="r-group">Amigo secreto</span>
+      <h2>Olá, <span id="r-name"></span>!</h2>
+      <p class="sub" style="color:var(--muted);margin:0">Este link é só seu. Confira se ninguém está olhando a tela 👀</p>
+      <div class="gift" id="r-gift">🎁</div>
+      <div id="r-before">
+        <button class="btn" id="r-btn">Revelar quem eu tirei</button>
+      </div>
+      <div id="r-after" class="hidden">
+        <div style="color:var(--muted)">Você tirou:</div>
+        <div class="target" id="r-target"></div>
+        <div class="meta" id="r-meta"></div>
+        <div class="msg" id="r-msg"></div>
+        <button class="btn ghost sm" id="r-hide" style="margin-top:20px">Esconder</button>
+      </div>
+    </div>
+    <div class="card hidden" id="r-error">
+      <h2>Link inválido 😕</h2>
+      <p class="sub">Esse link parece incompleto. Peça para quem organizou o sorteio enviar de novo e copie o link inteiro.</p>
+    </div>
+    <footer><a href="./">Criar meu próprio sorteio</a></footer>
+  </section>
+
+  <!-- ======== App principal ======== -->
+  <section id="view-app" class="hidden">
+    <header>
+      <h1>Sorteio <span>Online</span></h1>
+      <p>Amigo secreto, sorteio de nomes e times</p>
+    </header>
+
+    <nav class="tabs" role="tablist">
+      <button role="tab" data-tab="secret" aria-selected="true">🎁 Amigo secreto</button>
+      <button role="tab" data-tab="names" aria-selected="false">🎲 Sortear nomes</button>
+      <button role="tab" data-tab="teams" aria-selected="false">👥 Times</button>
+    </nav>
+
+    <!-- Amigo secreto: formulário -->
+    <div data-panel="secret">
+      <div class="card hidden" id="s-saved">
+        <h2>Sorteio salvo</h2>
+        <p class="sub" id="s-saved-text"></p>
+        <button class="btn sm" id="s-saved-open">Ver links</button>
+        <button class="btn ghost sm" id="s-saved-clear">Descartar</button>
+      </div>
+
+      <div class="card" id="s-form">
+        <h2>Criar amigo secreto</h2>
+        <p class="sub">O sorteio acontece aqui no seu navegador e o resultado não aparece para você. Cada pessoa recebe um link que só revela quem <em>ela</em> tirou.</p>
+
+        <label for="s-group">Nome do grupo</label>
+        <input id="s-group" maxlength="60" placeholder="Ex.: Família Natal 2026">
+
+        <label for="s-names">Participantes <small>(um por linha)</small></label>
+        <textarea id="s-names" placeholder="Ana&#10;Bruno&#10;Carla&#10;Diego"></textarea>
+
+        <div class="row">
+          <div>
+            <label for="s-value">Valor sugerido <small>(opcional)</small></label>
+            <input id="s-value" maxlength="30" placeholder="Ex.: R$ 100">
+          </div>
+          <div>
+            <label for="s-date">Data da troca <small>(opcional)</small></label>
+            <input id="s-date" type="date">
+          </div>
+        </div>
+
+        <details>
+          <summary>Mais opções</summary>
+          <label for="s-block">Quem não pode tirar quem <small>(um par por linha, nos dois sentidos)</small></label>
+          <textarea id="s-block" class="small" placeholder="Ana / Bruno&#10;Carla / Diego"></textarea>
+          <label for="s-msg">Mensagem para todos <small>(opcional)</small></label>
+          <textarea id="s-msg" class="small" maxlength="300" placeholder="Ex.: A troca será na casa da vó, às 20h!"></textarea>
+        </details>
+
+        <div class="error hidden" id="s-error"></div>
+        <button class="btn block" id="s-draw">Sortear e gerar links</button>
+      </div>
+
+      <!-- Amigo secreto: links gerados -->
+      <div class="card hidden" id="s-result">
+        <h2>Pronto! 🎉</h2>
+        <p class="sub" id="s-result-sub"></p>
+        <p class="note">Envie cada link <strong>só para a pessoa do nome</strong>. Se você abrir o link de outra pessoa, vai ver quem ela tirou, então resista à curiosidade 😉</p>
+        <ul class="links" id="s-links"></ul>
+        <button class="btn ghost block" id="s-new">Fazer outro sorteio</button>
+      </div>
+    </div>
+
+    <!-- Sortear nomes -->
+    <div data-panel="names" class="hidden">
+      <div class="card">
+        <h2>Sortear nomes</h2>
+        <p class="sub">Cole uma lista e sorteie um ou mais nomes, sem repetição.</p>
+        <label for="n-list">Lista <small>(um por linha)</small></label>
+        <textarea id="n-list" placeholder="Ana&#10;Bruno&#10;Carla"></textarea>
+        <label for="n-qty">Quantos sortear?</label>
+        <input id="n-qty" type="number" min="1" value="1">
+        <div class="error hidden" id="n-error"></div>
+        <button class="btn block" id="n-draw">Sortear</button>
+        <div class="rolling hidden" id="n-rolling"></div>
+        <div class="results" id="n-results"></div>
+      </div>
+    </div>
+
+    <!-- Times -->
+    <div data-panel="teams" class="hidden">
+      <div class="card">
+        <h2>Dividir em times</h2>
+        <p class="sub">Distribui as pessoas aleatoriamente em times equilibrados.</p>
+        <label for="t-list">Pessoas <small>(uma por linha)</small></label>
+        <textarea id="t-list" placeholder="Ana&#10;Bruno&#10;Carla&#10;Diego"></textarea>
+        <label for="t-qty">Quantos times?</label>
+        <input id="t-qty" type="number" min="2" value="2">
+        <div class="error hidden" id="t-error"></div>
+        <button class="btn block" id="t-draw">Dividir</button>
+        <div class="teams" id="t-results"></div>
+      </div>
+    </div>
+
+    <footer>Nada é enviado a nenhum servidor: o sorteio acontece no seu navegador.</footer>
+  </section>
+</main>
+
+<script>
+(() => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const STORE_KEY = "sorteio-online:last";
+
+  // ---------- Aleatoriedade segura ----------
+  function randInt(max) { // inteiro uniforme em [0, max)
+    const limit = Math.floor(0x100000000 / max) * max;
+    const buf = new Uint32Array(1);
+    do { crypto.getRandomValues(buf); } while (buf[0] >= limit);
+    return buf[0] % max;
+  }
+  function shuffle(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = randInt(i + 1);
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  // ---------- Utilidades ----------
+  const norm = (s) => s.trim().toLocaleLowerCase("pt-BR").normalize("NFD").replace(/[̀-ͯ]/g, "");
+  const parseList = (text) => text.split(/\r?\n/).map((s) => s.trim().replace(/\s+/g, " ")).filter(Boolean);
+  function showError(el, msg) { el.textContent = msg; el.classList.toggle("hidden", !msg); }
+  function findDuplicate(names) {
+    const seen = new Set();
+    for (const n of names) { const k = norm(n); if (seen.has(k)) return n; seen.add(k); }
+    return null;
+  }
+
+  // ---------- Codificação do link ----------
+  // O resultado vai no fragmento (#), que o navegador nunca envia ao servidor.
+  // Os bytes são embaralhados com um "sal" aleatório para que o nome não fique legível no link.
+  function b64urlEncode(bytes) {
+    let bin = "";
+    bytes.forEach((b) => (bin += String.fromCharCode(b)));
+    return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+  function b64urlDecode(str) {
+    const bin = atob(str.replace(/-/g, "+").replace(/_/g, "/"));
+    return Uint8Array.from(bin, (c) => c.charCodeAt(0));
+  }
+  function encodePayload(obj) {
+    const data = new TextEncoder().encode(JSON.stringify(obj));
+    const salt = crypto.getRandomValues(new Uint8Array(8));
+    const out = new Uint8Array(1 + salt.length + data.length);
+    out[0] = 1; // versão
+    out.set(salt, 1);
+    data.forEach((b, i) => (out[1 + salt.length + i] = b ^ salt[i % salt.length] ^ ((i * 31) & 0xff)));
+    return b64urlEncode(out);
+  }
+  function decodePayload(str) {
+    const bytes = b64urlDecode(str);
+    if (bytes[0] !== 1 || bytes.length < 10) throw new Error("versão inválida");
+    const salt = bytes.slice(1, 9);
+    const data = bytes.slice(9).map((b, i) => b ^ salt[i % salt.length] ^ ((i * 31) & 0xff));
+    return JSON.parse(new TextDecoder().decode(data));
+  }
+
+  // ---------- Sorteio do amigo secreto ----------
+  // Cada pessoa tira exatamente uma outra, ninguém tira a si mesmo e os pares bloqueados são respeitados.
+  function drawSecretSanta(names, blocked) {
+    const n = names.length;
+    const allowed = names.map((_, i) => names.map((_, j) => i !== j && !blocked.has(i + ":" + j)));
+    for (let attempt = 0; attempt < 50; attempt++) {
+      const order = shuffle([...Array(n).keys()]);
+      // Começa por quem tem menos opções, para encontrar solução mais rápido.
+      order.sort((a, b) => allowed[a].filter(Boolean).length - allowed[b].filter(Boolean).length);
+      const used = new Array(n).fill(false);
+      const result = new Array(n);
+      let steps = 0;
+      const solve = (k) => {
+        if (++steps > 200000) return false;
+        if (k === n) return true;
+        const giver = order[k];
+        for (const t of shuffle([...Array(n).keys()])) {
+          if (!used[t] && allowed[giver][t]) {
+            used[t] = true; result[giver] = t;
+            if (solve(k + 1)) return true;
+            used[t] = false;
+          }
+        }
+        return false;
+      };
+      if (solve(0)) return result;
+    }
+    return null;
+  }
+
+  function parseBlocked(text, names) {
+    const index = new Map(names.map((n, i) => [norm(n), i]));
+    const blocked = new Set();
+    for (const line of parseList(text)) {
+      const parts = line.split(/\s*[\/,;]\s*|\s+[-x]\s+/i).map((s) => s.trim()).filter(Boolean);
+      if (parts.length !== 2) throw new Error(`Não entendi a restrição "${line}". Use o formato: Ana / Bruno`);
+      const [a, b] = parts.map((p) => index.get(norm(p)));
+      if (a === undefined || b === undefined) {
+        const missing = a === undefined ? parts[0] : parts[1];
+        throw new Error(`"${missing}" (nas restrições) não está na lista de participantes.`);
+      }
+      blocked.add(a + ":" + b); blocked.add(b + ":" + a);
+    }
+    return blocked;
+  }
+
+  function baseUrl() { return location.origin + location.pathname; }
+
+  function renderLinks(saved) {
+    $("s-result-sub").textContent = `${saved.group ? saved.group + " · " : ""}${saved.links.length} participantes`;
+    const ul = $("s-links");
+    ul.innerHTML = "";
+    saved.links.forEach((item) => {
+      const li = document.createElement("li");
+      const name = document.createElement("span");
+      name.className = "name"; name.textContent = item.name;
+      const copy = document.createElement("button");
+      copy.className = "btn ghost sm"; copy.textContent = "📋 Copiar link";
+      copy.onclick = async () => {
+        try { await navigator.clipboard.writeText(item.url); }
+        catch { prompt("Copie o link:", item.url); }
+        copy.textContent = "✓ Copiado"; li.classList.add("done");
+        setTimeout(() => (copy.textContent = "📋 Copiar link"), 1800);
+      };
+      const wa = document.createElement("a");
+      wa.className = "btn wa sm"; wa.target = "_blank"; wa.rel = "noopener";
+      const text = `Oi, ${item.name}! 🎁 Seu link do amigo secreto${saved.group ? ` "${saved.group}"` : ""}. É só seu, não compartilhe:\n${item.url}`;
+      wa.href = "https://wa.me/?text=" + encodeURIComponent(text);
+      wa.textContent = "WhatsApp";
+      wa.onclick = () => li.classList.add("done");
+      li.append(name, copy, wa);
+      ul.append(li);
+    });
+    $("s-form").classList.add("hidden");
+    $("s-saved").classList.add("hidden");
+    $("s-result").classList.remove("hidden");
+  }
+
+  function checkSaved() {
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(STORE_KEY)); } catch {}
+    if (saved && saved.links && saved.links.length) {
+      $("s-saved-text").textContent = `Você tem um sorteio salvo${saved.group ? ` ("${saved.group}")` : ""} com ${saved.links.length} participantes.`;
+      $("s-saved").classList.remove("hidden");
+      $("s-saved-open").onclick = () => renderLinks(saved);
+      $("s-saved-clear").onclick = () => {
+        if (confirm("Descartar os links salvos? Se ainda não enviou para todos, eles serão perdidos.")) {
+          localStorage.removeItem(STORE_KEY); $("s-saved").classList.add("hidden");
+        }
+      };
+    }
+  }
+
+  function onSecretDraw() {
+    const err = $("s-error");
+    showError(err, "");
+    const group = $("s-group").value.trim();
+    const names = parseList($("s-names").value);
+    if (names.length < 3) return showError(err, "Coloque pelo menos 3 participantes.");
+    const dup = findDuplicate(names);
+    if (dup) return showError(err, `O nome "${dup}" aparece duas vezes. Diferencie (ex.: "${dup} S.").`);
+    let blocked;
+    try { blocked = parseBlocked($("s-block").value, names); }
+    catch (e) { return showError(err, e.message); }
+
+    const result = drawSecretSanta(names, blocked);
+    if (!result) return showError(err, "Não existe sorteio possível com essas restrições. Remova alguma.");
+
+    const value = $("s-value").value.trim();
+    const date = $("s-date").value;
+    const msg = $("s-msg").value.trim();
+    const links = names.map((name, i) => {
+      const payload = { g: group, n: name, t: names[result[i]] };
+      if (value) payload.v = value;
+      if (date) payload.d = date;
+      if (msg) payload.m = msg;
+      return { name, url: baseUrl() + "#s=" + encodePayload(payload) };
+    });
+    const saved = { group, links, createdAt: Date.now() };
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(saved)); } catch {}
+    renderLinks(saved);
+  }
+
+  // ---------- Sortear nomes ----------
+  let rolling = false;
+  function onNamesDraw() {
+    if (rolling) return;
+    const err = $("n-error"); showError(err, "");
+    const list = parseList($("n-list").value);
+    const qty = parseInt($("n-qty").value, 10);
+    if (!list.length) return showError(err, "Coloque pelo menos um nome.");
+    if (!(qty >= 1)) return showError(err, "Quantidade inválida.");
+    if (qty > list.length) return showError(err, `A lista só tem ${list.length} nome(s).`);
+    const picked = shuffle(list).slice(0, qty);
+    const out = $("n-results"), roll = $("n-rolling");
+    out.innerHTML = ""; roll.classList.remove("hidden");
+    rolling = true;
+    let ticks = 0;
+    const timer = setInterval(() => {
+      roll.textContent = list[randInt(list.length)];
+      if (++ticks > 18) {
+        clearInterval(timer); roll.classList.add("hidden"); rolling = false;
+        picked.forEach((name, i) => {
+          const chip = document.createElement("span");
+          chip.className = "chip"; chip.style.animationDelay = i * 80 + "ms";
+          chip.textContent = (qty > 1 ? `${i + 1}º · ` : "🏆 ") + name;
+          out.append(chip);
+        });
+        confetti(40);
+      }
+    }, 70);
+  }
+
+  // ---------- Times ----------
+  function onTeamsDraw() {
+    const err = $("t-error"); showError(err, "");
+    const list = parseList($("t-list").value);
+    const qty = parseInt($("t-qty").value, 10);
+    if (!(qty >= 2)) return showError(err, "Escolha pelo menos 2 times.");
+    if (list.length < qty) return showError(err, `São necessárias pelo menos ${qty} pessoas.`);
+    const teams = Array.from({ length: qty }, () => []);
+    shuffle(list).forEach((name, i) => teams[i % qty].push(name));
+    const out = $("t-results"); out.innerHTML = "";
+    shuffle(teams).forEach((team, i) => {
+      const div = document.createElement("div");
+      div.className = "team"; div.style.animationDelay = i * 90 + "ms";
+      const h = document.createElement("h3"); h.textContent = `Time ${i + 1}`;
+      const ul = document.createElement("ul");
+      team.forEach((n) => { const li = document.createElement("li"); li.textContent = n; ul.append(li); });
+      div.append(h, ul); out.append(div);
+    });
+  }
+
+  // ---------- Tela de revelação ----------
+  function formatDate(iso) {
+    const [y, m, d] = iso.split("-").map(Number);
+    if (!y || !m || !d) return iso;
+    return new Date(y, m - 1, d).toLocaleDateString("pt-BR", { day: "2-digit", month: "long", year: "numeric" });
+  }
+  function showReveal(code) {
+    $("view-reveal").classList.remove("hidden");
+    let p;
+    try { p = decodePayload(code); if (!p.n || !p.t) throw 0; }
+    catch { $("view-reveal").querySelector(".reveal").classList.add("hidden"); $("r-error").classList.remove("hidden"); return; }
+    document.title = "Amigo secreto · " + p.n;
+    $("r-group").textContent = p.g ? "Amigo secreto · " + p.g : "Amigo secreto";
+    $("r-name").textContent = p.n;
+    $("r-target").textContent = p.t;
+    const meta = $("r-meta"); meta.innerHTML = "";
+    if (p.v) { const s = document.createElement("span"); s.textContent = "💰 " + p.v; meta.append(s); }
+    if (p.d) { const s = document.createElement("span"); s.textContent = "📅 " + formatDate(p.d); meta.append(s); }
+    $("r-msg").textContent = p.m || "";
+    $("r-btn").onclick = () => {
+      const gift = $("r-gift");
+      gift.classList.add("shake"); $("r-btn").disabled = true;
+      setTimeout(() => {
+        gift.classList.remove("shake"); gift.textContent = "🎉"; $("r-btn").disabled = false;
+        $("r-before").classList.add("hidden"); $("r-after").classList.remove("hidden");
+        confetti(80);
+      }, 1200);
+    };
+    $("r-hide").onclick = () => {
+      $("r-after").classList.add("hidden"); $("r-before").classList.remove("hidden"); $("r-gift").textContent = "🎁";
+    };
+  }
+
+  function confetti(count) {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const colors = ["#b3261e", "#1f6b4a", "#d4a017", "#e46a5c", "#2e8b6a"];
+    for (let i = 0; i < count; i++) {
+      const c = document.createElement("div");
+      c.className = "confetti";
+      c.style.left = Math.random() * 100 + "vw";
+      c.style.background = colors[i % colors.length];
+      c.style.animationDuration = 1.8 + Math.random() * 1.6 + "s";
+      c.style.animationDelay = Math.random() * 0.4 + "s";
+      document.body.append(c);
+      setTimeout(() => c.remove(), 4200);
+    }
+  }
+
+  // ---------- Inicialização ----------
+  function init() {
+    const m = location.hash.match(/^#s=([A-Za-z0-9_-]+)/);
+    if (m) return showReveal(m[1]);
+
+    $("view-app").classList.remove("hidden");
+    document.querySelectorAll(".tabs button").forEach((btn) => {
+      btn.onclick = () => {
+        document.querySelectorAll(".tabs button").forEach((b) => b.setAttribute("aria-selected", b === btn));
+        document.querySelectorAll("[data-panel]").forEach((p) => p.classList.toggle("hidden", p.dataset.panel !== btn.dataset.tab));
+      };
+    });
+    $("s-draw").onclick = onSecretDraw;
+    $("s-new").onclick = () => {
+      $("s-result").classList.add("hidden"); $("s-form").classList.remove("hidden"); checkSaved();
+    };
+    $("n-draw").onclick = onNamesDraw;
+    $("t-draw").onclick = onTeamsDraw;
+    checkSaved();
+  }
+  window.addEventListener("hashchange", () => location.reload());
+  init();
+})();
+</script>
+</body>
+</html>
