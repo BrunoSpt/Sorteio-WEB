@@ -292,21 +292,57 @@
     const bin = atob(str.replace(/-/g, "+").replace(/_/g, "/"));
     return Uint8Array.from(bin, (c) => c.charCodeAt(0));
   }
-  function encodePayload(obj) {
-    const data = new TextEncoder().encode(JSON.stringify(obj));
-    const salt = crypto.getRandomValues(new Uint8Array(8));
-    const out = new Uint8Array(1 + salt.length + data.length);
-    out[0] = 1; // versão
+  // Formato compacto (v2/v3): campos separados por um caractere de controle, data como AAMMDD,
+  // sal de 2 bytes e compressão quando ela deixa o link menor. v3 = comprimido, v2 = sem compressão.
+  // v1 (JSON, sal de 8 bytes) continua sendo lido para links antigos.
+  const SEP = "\x1f";
+  const FIELDS = ["g", "n", "t", "v", "d", "m"];
+  const mask = (data, salt) => data.map((b, i) => b ^ salt[i % salt.length] ^ ((i * 31) & 0xff));
+
+  async function streamBytes(bytes, stream) {
+    const out = await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer();
+    return new Uint8Array(out);
+  }
+  const canCompress = typeof CompressionStream === "function";
+
+  async function encodePayload(obj) {
+    const vals = FIELDS.map((f) => {
+      let v = obj[f] || "";
+      if (f === "d" && v) v = v.replace(/-/g, "").slice(2); // 2026-12-24 -> 261224
+      return String(v).replace(/[\x00-\x1f]/g, (c) => (c === "\n" ? "\n" : " "));
+    });
+    while (vals.length > 3 && !vals[vals.length - 1]) vals.pop();
+    let data = new TextEncoder().encode(vals.join(SEP));
+    let version = 2;
+    if (canCompress) {
+      try {
+        const packed = await streamBytes(data, new CompressionStream("deflate-raw"));
+        if (packed.length < data.length) { data = packed; version = 3; }
+      } catch {}
+    }
+    const salt = crypto.getRandomValues(new Uint8Array(2));
+    const out = new Uint8Array(3 + data.length);
+    out[0] = version;
     out.set(salt, 1);
-    data.forEach((b, i) => (out[1 + salt.length + i] = b ^ salt[i % salt.length] ^ ((i * 31) & 0xff)));
+    out.set(mask(data, salt), 3);
     return b64urlEncode(out);
   }
-  function decodePayload(str) {
+
+  async function decodePayload(str) {
     const bytes = b64urlDecode(str);
-    if (bytes[0] !== 1 || bytes.length < 10) throw new Error("versão inválida");
-    const salt = bytes.slice(1, 9);
-    const data = bytes.slice(9).map((b, i) => b ^ salt[i % salt.length] ^ ((i * 31) & 0xff));
-    return JSON.parse(new TextDecoder().decode(data));
+    const version = bytes[0];
+    if (version === 1) {
+      if (bytes.length < 10) throw new Error("link incompleto");
+      return JSON.parse(new TextDecoder().decode(mask(bytes.slice(9), bytes.slice(1, 9))));
+    }
+    if ((version !== 2 && version !== 3) || bytes.length < 4) throw new Error("versão inválida");
+    let data = mask(bytes.slice(3), bytes.slice(1, 3));
+    if (version === 3) data = await streamBytes(data, new DecompressionStream("deflate-raw"));
+    const vals = new TextDecoder().decode(data).split(SEP);
+    const obj = {};
+    FIELDS.forEach((f, i) => { if (vals[i]) obj[f] = vals[i]; });
+    if (obj.d && /^\d{6}$/.test(obj.d)) obj.d = `20${obj.d.slice(0, 2)}-${obj.d.slice(2, 4)}-${obj.d.slice(4)}`;
+    return obj;
   }
 
   // ---------- Sorteio do amigo secreto ----------
@@ -402,7 +438,7 @@
     }
   }
 
-  function onSecretDraw() {
+  async function onSecretDraw() {
     const err = $("s-error");
     showError(err, "");
     const group = $("s-group").value.trim();
@@ -420,13 +456,10 @@
     const value = $("s-value").value.trim();
     const date = $("s-date").value;
     const msg = $("s-msg").value.trim();
-    const links = names.map((name, i) => {
-      const payload = { g: group, n: name, t: names[result[i]] };
-      if (value) payload.v = value;
-      if (date) payload.d = date;
-      if (msg) payload.m = msg;
-      return { name, url: baseUrl() + "#s=" + encodePayload(payload) };
-    });
+    const links = await Promise.all(names.map(async (name, i) => {
+      const payload = { g: group, n: name, t: names[result[i]], v: value, d: date, m: msg };
+      return { name, url: baseUrl() + "#" + (await encodePayload(payload)) };
+    }));
     const saved = { group, links, createdAt: Date.now() };
     try { localStorage.setItem(STORE_KEY, JSON.stringify(saved)); } catch {}
     renderLinks(saved);
@@ -488,10 +521,10 @@
     if (!y || !m || !d) return iso;
     return new Date(y, m - 1, d).toLocaleDateString("pt-BR", { day: "2-digit", month: "long", year: "numeric" });
   }
-  function showReveal(code) {
+  async function showReveal(code) {
     $("view-reveal").classList.remove("hidden");
     let p;
-    try { p = decodePayload(code); if (!p.n || !p.t) throw 0; }
+    try { p = await decodePayload(code); if (!p.n || !p.t) throw 0; }
     catch { $("view-reveal").querySelector(".reveal").classList.add("hidden"); $("r-error").classList.remove("hidden"); return; }
     document.title = "Amigo secreto · " + p.n;
     $("r-group").textContent = p.g ? "Amigo secreto · " + p.g : "Amigo secreto";
@@ -532,7 +565,8 @@
 
   // ---------- Inicialização ----------
   function init() {
-    const m = location.hash.match(/^#s=([A-Za-z0-9_-]+)/);
+    // "#s=..." = links antigos (v1); "#..." = formato curto atual.
+    const m = location.hash.match(/^#(?:s=)?([A-Za-z0-9_-]{6,})/);
     if (m) return showReveal(m[1]);
 
     $("view-app").classList.remove("hidden");
