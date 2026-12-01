@@ -252,6 +252,107 @@ begin
 end;
 $$;
 
+-- Organizador: restrições atuais, como pares de nomes (para preencher o formulário de edição).
+create or replace function public.sorteio_admin_get(p_group uuid, p_token text)
+returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not sorteio.is_admin(p_group, p_token) then raise exception 'NAO_AUTORIZADO'; end if;
+  return (
+    select jsonb_build_object('blocked', coalesce(jsonb_agg(jsonb_build_array(pa.name, pb.name)), '[]'))
+      from sorteio.groups g
+      cross join jsonb_array_elements(g.blocked) e
+      join sorteio.participants pa on pa.group_id = g.id and pa.position = (e->>0)::int
+      join sorteio.participants pb on pb.group_id = g.id and pb.position = (e->>1)::int
+     where g.id = p_group
+  );
+end;
+$$;
+
+-- Organizador: edita o sorteio.
+-- p_participants: [{"id": <uuid ou null para pessoa nova>, "name": "..."}] na ordem desejada.
+-- p_blocked: [["Nome A", "Nome B"], ...].
+-- Refaz o sorteio só se entrar/sair gente ou se o resultado atual desobedecer as restrições.
+-- Retorna {"redrawn": true/false}.
+create or replace function public.sorteio_admin_update(
+  p_group uuid, p_token text, p_name text, p_value text, p_date date, p_message text,
+  p_participants jsonb, p_blocked jsonb
+) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  n           int;
+  k           int := 0;
+  item        jsonb;
+  pid         uuid;
+  ids         uuid[] := '{}';
+  changed     boolean := false;
+  new_blocked jsonb;
+  must_draw   boolean;
+begin
+  if not sorteio.is_admin(p_group, p_token) then raise exception 'NAO_AUTORIZADO'; end if;
+  n := coalesce(jsonb_array_length(p_participants), 0);
+  if n < 3 then raise exception 'POUCOS_PARTICIPANTES'; end if;
+  if n > 100 then raise exception 'MUITOS_PARTICIPANTES'; end if;
+  if (select count(distinct lower(trim(x->>'name'))) from jsonb_array_elements(p_participants) x) <> n then
+    raise exception 'NOMES_REPETIDOS';
+  end if;
+  if exists (
+    select 1 from jsonb_array_elements(p_participants) x
+     where x->>'id' is not null
+       and not exists (select 1 from sorteio.participants p where p.id = (x->>'id')::uuid and p.group_id = p_group)
+  ) then raise exception 'PARTICIPANTE_INVALIDO'; end if;
+
+  update sorteio.groups
+     set name = coalesce(nullif(trim(p_name), ''), 'Amigo secreto'),
+         gift_value = nullif(trim(p_value), ''), event_date = p_date, message = nullif(trim(p_message), '')
+   where id = p_group;
+
+  -- Quem saiu da lista
+  delete from sorteio.participants p
+   where p.group_id = p_group
+     and p.id not in (select (x->>'id')::uuid from jsonb_array_elements(p_participants) x where x->>'id' is not null);
+  if found then changed := true; end if;
+
+  -- Renomeia quem ficou e insere quem entrou
+  for item in select value from jsonb_array_elements(p_participants) loop
+    k := k + 1;
+    if item->>'id' is null then
+      insert into sorteio.participants (group_id, position, name)
+      values (p_group, 100000 + k, trim(item->>'name')) returning id into pid;
+      changed := true;
+    else
+      pid := (item->>'id')::uuid;
+      update sorteio.participants set name = trim(item->>'name') where id = pid;
+    end if;
+    ids := ids || pid;
+  end loop;
+
+  -- Se a lista mudou, renumera as posições na ordem enviada
+  if changed then
+    update sorteio.participants set position = -1 - position where group_id = p_group;
+    for k in 1..n loop
+      update sorteio.participants set position = k - 1 where id = ids[k];
+    end loop;
+  end if;
+
+  select coalesce(jsonb_agg(jsonb_build_array(pa.position, pb.position)), '[]') into new_blocked
+    from jsonb_array_elements(coalesce(p_blocked, '[]')) e
+    join sorteio.participants pa on pa.group_id = p_group and lower(pa.name) = lower(trim(e->>0))
+    join sorteio.participants pb on pb.group_id = p_group and lower(pb.name) = lower(trim(e->>1))
+   where pa.id <> pb.id;
+  update sorteio.groups set blocked = new_blocked where id = p_group;
+
+  must_draw := changed or exists (
+    select 1 from sorteio.participants p, jsonb_array_elements(new_blocked) e
+     where p.group_id = p_group
+       and ((p.position = (e->>0)::int and p.target_position = (e->>1)::int)
+         or (p.position = (e->>1)::int and p.target_position = (e->>0)::int))
+  );
+  if must_draw then perform sorteio.draw(p_group); end if;
+  return jsonb_build_object('redrawn', must_draw);
+end;
+$$;
+
 -- Só as funções públicas acima ficam acessíveis pelo site.
 revoke all on function public.sorteio_create(text, text, date, text, text[], jsonb, text) from public;
 revoke all on function public.sorteio_get(uuid) from public;
@@ -260,6 +361,8 @@ revoke all on function public.sorteio_admin_check(uuid, text) from public;
 revoke all on function public.sorteio_admin_release(uuid, text, uuid) from public;
 revoke all on function public.sorteio_admin_redraw(uuid, text) from public;
 revoke all on function public.sorteio_admin_delete(uuid, text) from public;
+revoke all on function public.sorteio_admin_get(uuid, text) from public;
+revoke all on function public.sorteio_admin_update(uuid, text, text, text, date, text, jsonb, jsonb) from public;
 
 grant execute on function public.sorteio_create(text, text, date, text, text[], jsonb, text) to anon, authenticated;
 grant execute on function public.sorteio_get(uuid) to anon, authenticated;
@@ -268,3 +371,5 @@ grant execute on function public.sorteio_admin_check(uuid, text) to anon, authen
 grant execute on function public.sorteio_admin_release(uuid, text, uuid) to anon, authenticated;
 grant execute on function public.sorteio_admin_redraw(uuid, text) to anon, authenticated;
 grant execute on function public.sorteio_admin_delete(uuid, text) to anon, authenticated;
+grant execute on function public.sorteio_admin_get(uuid, text) to anon, authenticated;
+grant execute on function public.sorteio_admin_update(uuid, text, text, text, date, text, jsonb, jsonb) to anon, authenticated;

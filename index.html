@@ -133,6 +133,10 @@
   .badge.ok { background: #e3f2ea; color: var(--green); }
   .badge.mid { background: #fff3d6; color: #8a6400; }
   .btn.danger { color: var(--accent); }
+  .person { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; }
+  .person input { flex: 1; }
+  .person .badge { min-width: 86px; text-align: center; }
+  .person.removed input { text-decoration: line-through; opacity: .5; }
   .confetti { position: fixed; top: -12px; width: 9px; height: 14px; pointer-events: none; z-index: 10; animation: fall linear forwards; }
 
   @keyframes pop { from { transform: scale(.7); opacity: 0; } to { transform: scale(1); opacity: 1; } }
@@ -236,9 +240,41 @@
       <p class="note" style="margin:16px 0 0">Se alguém disser que o próprio nome "já foi escolhido", outra pessoa pegou o nome errado e viu o resultado dele. Use <strong>Liberar</strong> nesse nome e depois <strong>Refazer sorteio</strong>.</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px">
         <button class="btn ghost sm" id="a-refresh">↻ Atualizar</button>
+        <button class="btn ghost sm" id="a-edit">✏️ Editar</button>
         <a class="btn ghost sm" id="a-mine">🎁 Ver o meu resultado</a>
         <button class="btn ghost sm" id="a-redraw">🔀 Refazer sorteio</button>
         <button class="btn ghost sm danger" id="a-delete">🗑 Excluir</button>
+      </div>
+    </div>
+    <div class="card hidden" id="e-card">
+      <h2>Editar sorteio</h2>
+      <p class="sub">Mudar nome do grupo, valor, data, mensagem ou corrigir o nome de alguém não altera o sorteio. Adicionar ou remover pessoas refaz o sorteio para todos.</p>
+      <label for="e-group">Nome do grupo</label>
+      <input id="e-group" maxlength="60">
+      <label>Participantes</label>
+      <div id="e-people"></div>
+      <div class="sharebox" style="margin-top:8px">
+        <input id="e-new" maxlength="40" placeholder="Nome de quem vai entrar">
+        <button class="btn ghost sm" id="e-add" type="button">+ Adicionar</button>
+      </div>
+      <div class="row">
+        <div>
+          <label for="e-value">Valor sugerido</label>
+          <input id="e-value" maxlength="30">
+        </div>
+        <div>
+          <label for="e-date">Data da troca</label>
+          <input id="e-date" type="date">
+        </div>
+      </div>
+      <label for="e-block">Quem não pode tirar quem <small>(um par por linha; "Bruno / Clara" já impede os dois lados)</small></label>
+      <textarea id="e-block" class="small"></textarea>
+      <label for="e-msg">Mensagem para todos</label>
+      <textarea id="e-msg" class="small" maxlength="300"></textarea>
+      <div class="error hidden" id="e-error"></div>
+      <div style="display:flex;gap:8px;margin-top:20px">
+        <button class="btn" id="e-save" style="flex:1">Salvar</button>
+        <button class="btn ghost" id="e-cancel">Cancelar</button>
       </div>
     </div>
     <p class="note" style="margin-top:16px">Guarde o link desta página: ele é o seu acesso de organizador. Ele também fica salvo neste navegador.</p>
@@ -383,6 +419,7 @@
     POUCOS_PARTICIPANTES: "Coloque pelo menos 3 participantes.",
     MUITOS_PARTICIPANTES: "O limite é de 100 participantes.",
     NAO_AUTORIZADO: "Este link de organizador não é válido.",
+    PARTICIPANTE_INVALIDO: "A lista de participantes mudou em outro lugar. Recarregue a página e tente de novo.",
   };
   async function rpc(fn, args) {
     const headers = { "Content-Type": "application/json", apikey: SUPABASE_KEY };
@@ -876,10 +913,12 @@
       setTimeout(() => ($("a-copy").textContent = "📋 Copiar"), 1800);
     };
 
+    let current = null;
     async function load() {
       let g;
       try { g = await rpc("sorteio_get", { p_group: gid }); } catch (e) { $("a-progress").textContent = e.message; return; }
       if (!g) return fail();
+      current = g;
       document.title = "Organizador · " + g.name;
       $("a-name").textContent = g.name + " · " + g.participants.length + " participantes";
       const entry = loadGroups().find((x) => x.id === gid);
@@ -911,6 +950,113 @@
         ul.append(li);
       });
     }
+
+    // ----- Edição -----
+    function personRow(p) {
+      const row = document.createElement("div");
+      row.className = "person";
+      row.dataset.id = p ? p.id : "";
+      const input = document.createElement("input");
+      input.maxLength = 40; input.value = p ? p.name : "";
+      row.append(input);
+      if (p) {
+        const badge = document.createElement("span");
+        badge.className = "badge" + (p.viewed ? " ok" : p.claimed ? " mid" : "");
+        badge.textContent = p.viewed ? "✓ Já viu" : p.claimed ? "Entrou" : "Aguardando";
+        row.append(badge);
+      } else {
+        const badge = document.createElement("span");
+        badge.className = "badge mid"; badge.textContent = "Nova";
+        row.append(badge);
+      }
+      const del = document.createElement("button");
+      del.type = "button"; del.className = "btn ghost sm"; del.textContent = "✕";
+      del.title = "Remover";
+      del.onclick = () => {
+        if (!p) return row.remove();
+        const removed = row.classList.toggle("removed");
+        input.disabled = removed;
+        del.textContent = removed ? "↩" : "✕";
+        del.title = removed ? "Desfazer" : "Remover";
+      };
+      row.append(del);
+      return row;
+    }
+
+    $("a-edit").onclick = async () => {
+      if (!current) return;
+      let extra;
+      try { extra = await rpc("sorteio_admin_get", { p_group: gid, p_token: token }); }
+      catch (e) { return alert(e.message); }
+      $("e-group").value = current.name || "";
+      $("e-value").value = current.value || "";
+      $("e-date").value = current.date || "";
+      $("e-msg").value = current.message || "";
+      $("e-block").value = (extra.blocked || []).map(([a, b]) => `${a} / ${b}`).join("\n");
+      const box = $("e-people"); box.innerHTML = "";
+      current.participants.forEach((p) => box.append(personRow(p)));
+      showError($("e-error"), "");
+      $("e-card").classList.remove("hidden");
+      $("e-card").scrollIntoView({ behavior: "smooth", block: "start" });
+    };
+    const addPerson = () => {
+      const name = $("e-new").value.trim().replace(/\s+/g, " ");
+      if (!name) return;
+      const row = personRow(null);
+      row.querySelector("input").value = name;
+      $("e-people").append(row);
+      $("e-new").value = ""; $("e-new").focus();
+    };
+    $("e-add").onclick = addPerson;
+    $("e-new").onkeydown = (ev) => { if (ev.key === "Enter") { ev.preventDefault(); addPerson(); } };
+    $("e-cancel").onclick = () => $("e-card").classList.add("hidden");
+
+    $("e-save").onclick = async () => {
+      const err = $("e-error"); showError(err, "");
+      const rows = [...$("e-people").querySelectorAll(".person")];
+      const kept = rows.filter((r) => !r.classList.contains("removed"))
+        .map((r) => ({ id: r.dataset.id || null, name: r.querySelector("input").value.trim().replace(/\s+/g, " ") }));
+      if (kept.some((p) => !p.name)) return showError(err, "Há um participante sem nome. Preencha ou remova.");
+      if (kept.length < 3) return showError(err, "O sorteio precisa de pelo menos 3 participantes.");
+      if (kept.length > 100) return showError(err, "O limite é de 100 participantes.");
+      const names = kept.map((p) => p.name);
+      const long = names.find((n) => n.length > 40);
+      if (long) return showError(err, `O nome "${long.slice(0, 20)}…" é longo demais (máximo 40 letras).`);
+      const dup = findDuplicate(names);
+      if (dup) return showError(err, `O nome "${dup}" aparece duas vezes. Diferencie (ex.: "${dup} S.").`);
+      let blocked;
+      try { blocked = parseBlocked($("e-block").value, names); }
+      catch (e) { return showError(err, e.message); }
+      if (!drawSecretSanta(names, blocked)) return showError(err, "Não existe sorteio possível com essas restrições. Remova alguma.");
+
+      const removedCount = rows.filter((r) => r.classList.contains("removed")).length;
+      const addedCount = kept.filter((p) => !p.id).length;
+      if ((removedCount || addedCount) && !confirm(
+        `Você ${[addedCount && `adicionou ${addedCount}`, removedCount && `removeu ${removedCount}`].filter(Boolean).join(" e ")} pessoa(s).\n\n` +
+        "O sorteio será refeito para todos, e quem já viu precisará abrir o link de novo. Os PINs continuam os mesmos.\n\nContinuar?"
+      )) return;
+
+      const pairs = [];
+      blocked.forEach((key) => { const [a, b] = key.split(":").map(Number); if (a < b) pairs.push([names[a], names[b]]); });
+      const btn = $("e-save"); btn.disabled = true; btn.textContent = "Salvando…";
+      try {
+        const r = await rpc("sorteio_admin_update", {
+          p_group: gid, p_token: token, p_name: $("e-group").value.trim(), p_value: $("e-value").value.trim(),
+          p_date: $("e-date").value || null, p_message: $("e-msg").value.trim(),
+          p_participants: kept, p_blocked: pairs,
+        });
+        $("e-card").classList.add("hidden");
+        await load();
+        alert(r.redrawn
+          ? "Salvo! O sorteio foi refeito. Avise o grupo para abrir o link de novo e ver quem tirou."
+          : "Salvo! O sorteio continua o mesmo, ninguém precisa ver de novo.");
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      } catch (e) {
+        showError(err, e.message);
+      } finally {
+        btn.disabled = false; btn.textContent = "Salvar";
+      }
+    };
 
     $("a-refresh").onclick = load;
     $("a-redraw").onclick = async () => {
