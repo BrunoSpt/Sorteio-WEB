@@ -1,8 +1,24 @@
 # Sorteio Online
 
-Página estática para amigo secreto, sorteio de nomes e divisão em times. Roda inteira no navegador, sem servidor e sem banco de dados.
+Página estática para amigo secreto, sorteio de nomes e divisão em times, hospedada no GitHub Pages.
 
-## Como funciona o amigo secreto
+O amigo secreto tem dois modos:
+
+- **Um link para o grupo todo** (usa Supabase): o organizador manda um link só, cada pessoa escolhe o próprio nome, cria um PIN e vê quem tirou.
+- **Um link para cada pessoa** (sem servidor): descrito mais abaixo.
+
+## Modo "um link para o grupo" (Supabase)
+
+1. O organizador cria o sorteio. A função `sorteio_create` faz o sorteio **dentro do banco**, então o resultado nunca passa pelo navegador do organizador.
+2. O organizador recebe um painel (`#g=<grupo>&a=<token>`) com o link do grupo (`#g=<grupo>`) e o status de cada pessoa: aguardando, entrou ou já viu.
+3. Cada pessoa abre o link, toca no próprio nome e cria um PIN de 4 a 8 números. Depois de 5 PINs errados, o nome fica bloqueado por 15 minutos.
+4. Se alguém pegar o nome errado, o organizador usa **Liberar** nesse nome e **Refazer sorteio**.
+
+As tabelas ficam no schema privado `sorteio`, fora da API pública. O site só acessa o banco pelas funções `public.sorteio_*` de [supabase.sql](supabase.sql), e cada uma confere o PIN ou o token do organizador. O dono do projeto no Supabase ainda consegue ver as tabelas pelo painel do Supabase.
+
+Para configurar em outro projeto: rode `supabase.sql` no SQL Editor do Supabase e preencha `SUPABASE_URL` e `SUPABASE_KEY` (a publishable key) no começo do script em `index.html`. No plano grátis, o projeto pausa depois de 7 dias sem acesso.
+
+## Modo "um link para cada pessoa"
 
 1. O organizador digita os participantes (e, se quiser, quem não pode tirar quem, valor, data e mensagem).
 2. O sorteio acontece no navegador dele, com `crypto.getRandomValues`, e o resultado **não aparece na tela**.

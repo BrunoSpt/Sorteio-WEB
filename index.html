@@ -111,6 +111,28 @@
   footer { text-align: center; color: var(--muted); font-size: .8rem; margin-top: 28px; }
   footer a { color: inherit; }
 
+  .names { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; margin-top: 20px; }
+  .names button {
+    border: 1px solid var(--line); background: #fff; border-radius: 12px; padding: 12px 10px;
+    font: 600 .95rem "Inter", sans-serif; color: var(--ink); cursor: pointer;
+  }
+  .names button:hover { border-color: var(--accent); background: #fdf3f1; }
+  .names button.claimed::after { content: " 🔒"; font-size: .8em; }
+  .names button.me { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(179,38,30,.15); }
+  .linkbtn { background: none; border: 0; color: var(--muted); font: inherit; font-size: .9rem; cursor: pointer; text-decoration: underline; margin-top: 12px; }
+  label.check { display: flex; align-items: center; gap: 8px; font-weight: 400; color: var(--muted); }
+  label.check input { width: auto; }
+  .modes { display: grid; gap: 8px; margin-bottom: 6px; }
+  label.mode { display: flex; gap: 10px; align-items: flex-start; margin: 0; padding: 12px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; font-weight: 400; }
+  label.mode:has(input:checked) { border-color: var(--accent); background: #fdf3f1; }
+  label.mode input { width: auto; margin-top: 4px; }
+  label.mode small { display: block; color: var(--muted); }
+  .sharebox { display: flex; gap: 8px; flex-wrap: wrap; }
+  .sharebox input { flex: 1 1 220px; font-size: .88rem; }
+  .badge { font-size: .8rem; padding: 3px 10px; border-radius: 999px; background: #f4ece2; color: var(--muted); white-space: nowrap; }
+  .badge.ok { background: #e3f2ea; color: var(--green); }
+  .badge.mid { background: #fff3d6; color: #8a6400; }
+  .btn.danger { color: var(--accent); }
   .confetti { position: fixed; top: -12px; width: 9px; height: 14px; pointer-events: none; z-index: 10; animation: fall linear forwards; }
 
   @keyframes pop { from { transform: scale(.7); opacity: 0; } to { transform: scale(1); opacity: 1; } }
@@ -148,6 +170,85 @@
     <footer><a href="./">Criar meu próprio sorteio</a></footer>
   </section>
 
+  <!-- ======== Página do grupo (link único) ======== -->
+  <section id="view-group" class="hidden">
+    <div class="card hidden" id="g-loading"><p class="sub" style="margin:0">Carregando…</p></div>
+
+    <div class="card reveal hidden" id="g-pick">
+      <span class="tag" id="g-tag">Amigo secreto</span>
+      <h2>Quem é você?</h2>
+      <p class="sub" style="color:var(--muted);margin:0">Toque no seu nome para ver quem você tirou.</p>
+      <div class="meta" id="g-meta"></div>
+      <div class="names" id="g-names"></div>
+    </div>
+
+    <div class="card reveal hidden" id="g-auth">
+      <span class="tag" id="g-tag2">Amigo secreto</span>
+      <h2>Olá, <span id="g-me"></span>!</h2>
+      <div class="gift" id="g-gift">🎁</div>
+      <form id="g-form" autocomplete="off" style="max-width:300px;margin:0 auto;text-align:left">
+        <p class="sub" id="g-pin-help" style="color:var(--muted);text-align:center;margin:0 0 6px"></p>
+        <label for="g-pin">PIN <small>(4 a 8 números)</small></label>
+        <input id="g-pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="off">
+        <div id="g-pin2-wrap">
+          <label for="g-pin2">Repita o PIN</label>
+          <input id="g-pin2" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="off">
+        </div>
+        <label class="check"><input type="checkbox" id="g-remember" checked> Lembrar neste aparelho</label>
+        <div class="error hidden" id="g-error"></div>
+        <button class="btn block" id="g-submit" type="submit">Revelar quem eu tirei</button>
+      </form>
+      <div id="g-result" class="hidden">
+        <div style="color:var(--muted)">Você tirou:</div>
+        <div class="target" id="g-target"></div>
+        <div class="msg" id="g-msg"></div>
+        <button class="btn ghost sm" id="g-hide" style="margin-top:20px">Esconder</button>
+      </div>
+      <p><button class="linkbtn" id="g-back">← Não sou eu</button></p>
+    </div>
+
+    <div class="card hidden" id="g-error-card">
+      <h2>Sorteio não encontrado 😕</h2>
+      <p class="sub" id="g-error-text">Confira se o link está completo ou peça um novo para quem organizou.</p>
+    </div>
+    <footer><a href="./">Criar meu próprio sorteio</a></footer>
+  </section>
+
+  <!-- ======== Painel do organizador ======== -->
+  <section id="view-admin" class="hidden">
+    <header>
+      <h1>Painel do <span>organizador</span></h1>
+      <p id="a-name"></p>
+    </header>
+    <div class="card">
+      <h2>1. Mande este link no grupo</h2>
+      <p class="sub">É o mesmo link para todo mundo. Cada pessoa escolhe o próprio nome, cria um PIN e vê só quem ela tirou.</p>
+      <div class="sharebox">
+        <input id="a-link" readonly>
+        <button class="btn ghost sm" id="a-copy">📋 Copiar</button>
+        <a class="btn wa sm" id="a-wa" target="_blank" rel="noopener">WhatsApp</a>
+      </div>
+    </div>
+    <div class="card">
+      <h2>2. Acompanhe</h2>
+      <p class="sub" id="a-progress"></p>
+      <ul class="links" id="a-list"></ul>
+      <p class="note" style="margin:16px 0 0">Se alguém disser que o próprio nome "já foi escolhido", outra pessoa pegou o nome errado e viu o resultado dele. Use <strong>Liberar</strong> nesse nome e depois <strong>Refazer sorteio</strong>.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px">
+        <button class="btn ghost sm" id="a-refresh">↻ Atualizar</button>
+        <a class="btn ghost sm" id="a-mine">🎁 Ver o meu resultado</a>
+        <button class="btn ghost sm" id="a-redraw">🔀 Refazer sorteio</button>
+        <button class="btn ghost sm danger" id="a-delete">🗑 Excluir</button>
+      </div>
+    </div>
+    <p class="note" style="margin-top:16px">Guarde o link desta página: ele é o seu acesso de organizador. Ele também fica salvo neste navegador.</p>
+    <div class="card hidden" id="a-error-card">
+      <h2>Acesso inválido 😕</h2>
+      <p class="sub">Este link de organizador não confere com nenhum sorteio.</p>
+    </div>
+    <footer><a href="./">Voltar ao início</a></footer>
+  </section>
+
   <!-- ======== App principal ======== -->
   <section id="view-app" class="hidden">
     <header>
@@ -163,6 +264,11 @@
 
     <!-- Amigo secreto: formulário -->
     <div data-panel="secret">
+      <div class="card hidden" id="s-groups">
+        <h2>Seus sorteios</h2>
+        <ul class="links" id="s-groups-list"></ul>
+      </div>
+
       <div class="card hidden" id="s-saved">
         <h2>Sorteio salvo</h2>
         <p class="sub" id="s-saved-text"></p>
@@ -172,7 +278,14 @@
 
       <div class="card" id="s-form">
         <h2>Criar amigo secreto</h2>
-        <p class="sub">O sorteio acontece aqui no seu navegador e o resultado não aparece para você. Cada pessoa recebe um link que só revela quem <em>ela</em> tirou.</p>
+        <p class="sub" id="s-intro">O sorteio acontece aqui no seu navegador e o resultado não aparece para você. Cada pessoa recebe um link que só revela quem <em>ela</em> tirou.</p>
+
+        <div class="modes hidden" id="s-modes">
+          <label class="mode"><input type="radio" name="s-mode" value="group" checked>
+            <span><strong>Um link para o grupo todo</strong><small>Você manda um link só. Cada pessoa escolhe o nome e cria um PIN.</small></span></label>
+          <label class="mode"><input type="radio" name="s-mode" value="links">
+            <span><strong>Um link para cada pessoa</strong><small>Você manda um link por pessoa. Funciona sem cadastro.</small></span></label>
+        </div>
 
         <label for="s-group">Nome do grupo</label>
         <input id="s-group" maxlength="60" placeholder="Ex.: Família Natal 2026">
@@ -251,8 +364,60 @@
 <script>
 (() => {
   "use strict";
+  // ====== CONFIGURAÇÃO DO SUPABASE (modo "um link para o grupo") ======
+  // Project URL e Publishable key, em Project Settings -> API Keys.
+  // A publishable key pode ficar pública: o banco só aceita as funções do supabase.sql.
+  // Deixe vazio para usar só o modo de links individuais.
+  const SUPABASE_URL = "https://lrgtbpqzsvfxrfjwnwld.supabase.co";
+  const SUPABASE_KEY = "sb_publishable_3Te1XQBXAFJeaVl97K0Y1A_cpiPcxZr";
+  // =====================================================================
+
   const $ = (id) => document.getElementById(id);
   const STORE_KEY = "sorteio-online:last";
+  const GROUPS_KEY = "sorteio-online:groups";
+  const ONLINE = Boolean(SUPABASE_URL && SUPABASE_KEY);
+
+  const ERRORS = {
+    SEM_SOLUCAO: "Não existe sorteio possível com essas restrições. Remova alguma.",
+    NOMES_REPETIDOS: "Há nomes repetidos na lista.",
+    POUCOS_PARTICIPANTES: "Coloque pelo menos 3 participantes.",
+    MUITOS_PARTICIPANTES: "O limite é de 100 participantes.",
+    NAO_AUTORIZADO: "Este link de organizador não é válido.",
+  };
+  async function rpc(fn, args) {
+    const headers = { "Content-Type": "application/json", apikey: SUPABASE_KEY };
+    if (SUPABASE_KEY.startsWith("eyJ")) headers.Authorization = "Bearer " + SUPABASE_KEY; // chave anon antiga
+    let res;
+    try {
+      res = await fetch(SUPABASE_URL.replace(/\/$/, "") + "/rest/v1/rpc/" + fn, {
+        method: "POST", headers, body: JSON.stringify(args),
+      });
+    } catch {
+      throw new Error("Sem conexão com o servidor. Verifique sua internet e tente de novo.");
+    }
+    const text = await res.text();
+    const body = text ? JSON.parse(text) : null;
+    if (!res.ok) {
+      const code = body && body.message;
+      throw new Error(ERRORS[code] || "Algo deu errado no servidor" + (code ? ` (${code})` : "") + ". Tente de novo.");
+    }
+    return body;
+  }
+  // UUID <-> 22 caracteres, para o link ficar curto.
+  function uuidToShort(uuid) {
+    const hex = uuid.replace(/-/g, "");
+    return b64urlEncode(Uint8Array.from(hex.match(/../g), (h) => parseInt(h, 16)));
+  }
+  function shortToUuid(s) {
+    const b = b64urlDecode(s);
+    if (b.length !== 16) throw new Error("id inválido");
+    const hex = Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+  }
+  const groupLink = (gid) => baseUrl() + "#g=" + uuidToShort(gid);
+  const adminLink = (gid, token) => groupLink(gid) + "&a=" + token;
+  function loadGroups() { try { return JSON.parse(localStorage.getItem(GROUPS_KEY)) || []; } catch { return []; } }
+  function saveGroups(list) { try { localStorage.setItem(GROUPS_KEY, JSON.stringify(list)); } catch {} }
 
   // ---------- Aleatoriedade segura ----------
   function randInt(max) { // inteiro uniforme em [0, max)
@@ -456,6 +621,35 @@
     const value = $("s-value").value.trim();
     const date = $("s-date").value;
     const msg = $("s-msg").value.trim();
+
+    const mode = ONLINE ? document.querySelector('input[name="s-mode"]:checked').value : "links";
+    if (mode === "group") {
+      const long = names.find((n) => n.length > 40);
+      if (long) return showError(err, `O nome "${long.slice(0, 20)}…" é longo demais (máximo 40 letras).`);
+      if (names.length > 100) return showError(err, "O limite é de 100 participantes.");
+      // Aqui o navegador não sorteia: o sorteio é feito no banco de dados, e o resultado nunca chega até você.
+      const pairs = [];
+      blocked.forEach((key) => { const [a, b] = key.split(":").map(Number); if (a < b) pairs.push([a, b]); });
+      const token = b64urlEncode(crypto.getRandomValues(new Uint8Array(16)));
+      const btn = $("s-draw"), label = btn.textContent;
+      btn.disabled = true; btn.textContent = "Sorteando…";
+      try {
+        const gid = await rpc("sorteio_create", {
+          p_name: group, p_value: value, p_date: date || null, p_message: msg,
+          p_names: names, p_blocked: pairs, p_admin_token: token,
+        });
+        const list = loadGroups();
+        list.unshift({ id: gid, token, name: group || "Amigo secreto", createdAt: Date.now() });
+        saveGroups(list);
+        location.hash = "g=" + uuidToShort(gid) + "&a=" + token;
+      } catch (e) {
+        showError(err, e.message);
+      } finally {
+        btn.disabled = false; btn.textContent = label;
+      }
+      return;
+    }
+
     const links = await Promise.all(names.map(async (name, i) => {
       const payload = { g: group, n: name, t: names[result[i]], v: value, d: date, m: msg };
       return { name, url: baseUrl() + "#" + (await encodePayload(payload)) };
@@ -563,11 +757,219 @@
     }
   }
 
+  function fillMeta(el, g) {
+    el.innerHTML = "";
+    if (g.value) { const s = document.createElement("span"); s.textContent = "💰 " + g.value; el.append(s); }
+    if (g.date) { const s = document.createElement("span"); s.textContent = "📅 " + formatDate(g.date); el.append(s); }
+  }
+
+  // ---------- Página do grupo (link único) ----------
+  async function showGroup(gid) {
+    $("view-group").classList.remove("hidden");
+    const fail = (text) => {
+      ["g-loading", "g-pick", "g-auth"].forEach((id) => $(id).classList.add("hidden"));
+      if (text) $("g-error-text").textContent = text;
+      $("g-error-card").classList.remove("hidden");
+    };
+    if (!ONLINE) return fail("Este site ainda não está configurado para sorteios com link único.");
+    $("g-loading").classList.remove("hidden");
+    let g;
+    try { g = await rpc("sorteio_get", { p_group: gid }); }
+    catch (e) { return fail(e.message); }
+    $("g-loading").classList.add("hidden");
+    if (!g) return fail();
+
+    const tag = "Amigo secreto · " + g.name;
+    $("g-tag").textContent = tag; $("g-tag2").textContent = tag;
+    document.title = tag;
+    fillMeta($("g-meta"), g);
+    const meKey = "sorteio-me:" + gid;
+    const myId = localStorage.getItem(meKey);
+
+    const names = $("g-names"); names.innerHTML = "";
+    g.participants.forEach((p) => {
+      const b = document.createElement("button");
+      b.textContent = p.name;
+      if (p.claimed) b.classList.add("claimed");
+      if (p.id === myId) b.classList.add("me");
+      b.onclick = () => openPerson(p);
+      names.append(b);
+    });
+    $("g-pick").classList.remove("hidden");
+
+    function openPerson(p) {
+      const savedPin = localStorage.getItem("sorteio-pin:" + p.id);
+      if (!p.claimed && !confirm(`Você é mesmo ${p.name}?\n\nAo criar o PIN, este nome fica sendo seu.`)) return;
+      $("g-pick").classList.add("hidden");
+      $("g-auth").classList.remove("hidden");
+      $("g-me").textContent = p.name;
+      $("g-result").classList.add("hidden");
+      $("g-form").classList.remove("hidden");
+      $("g-gift").textContent = "🎁";
+      showError($("g-error"), "");
+      $("g-pin").value = savedPin || ""; $("g-pin2").value = "";
+      $("g-pin2-wrap").classList.toggle("hidden", p.claimed);
+      $("g-pin-help").textContent = p.claimed
+        ? (p.id === myId ? "Digite seu PIN." : "Este nome já tem PIN. Se não foi você que criou, avise quem organizou.")
+        : "Crie um PIN para proteger seu resultado. Você vai usar ele se quiser ver de novo.";
+      $("g-form").onsubmit = async (ev) => {
+        ev.preventDefault();
+        const pin = $("g-pin").value.trim();
+        const err = $("g-error"); showError(err, "");
+        if (!/^\d{4,8}$/.test(pin)) return showError(err, "O PIN precisa ter de 4 a 8 números.");
+        if (!p.claimed && pin !== $("g-pin2").value.trim()) return showError(err, "Os dois PINs não são iguais.");
+        const btn = $("g-submit"); btn.disabled = true;
+        let r;
+        try { r = await rpc("sorteio_reveal", { p_group: gid, p_participant: p.id, p_pin: pin }); }
+        catch (e) { btn.disabled = false; return showError(err, e.message); }
+        btn.disabled = false;
+        if (r.error === "PIN_ERRADO") {
+          localStorage.removeItem("sorteio-pin:" + p.id);
+          return showError(err, `PIN errado. ${r.remaining > 1 ? `Restam ${r.remaining} tentativas` : "Resta 1 tentativa"} antes de bloquear por 15 minutos.`);
+        }
+        if (r.error === "BLOQUEADO") {
+          const t = new Date(r.until).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+          return showError(err, `Muitas tentativas erradas. Tente de novo depois das ${t}.`);
+        }
+        if (r.error) return showError(err, "Não foi possível abrir. Recarregue a página e tente de novo.");
+        p.claimed = true;
+        localStorage.setItem(meKey, p.id);
+        if ($("g-remember").checked) localStorage.setItem("sorteio-pin:" + p.id, pin);
+        else localStorage.removeItem("sorteio-pin:" + p.id);
+        $("g-form").classList.add("hidden");
+        const gift = $("g-gift"); gift.classList.add("shake");
+        setTimeout(() => {
+          gift.classList.remove("shake"); gift.textContent = "🎉";
+          $("g-target").textContent = r.target;
+          $("g-msg").textContent = g.message || "";
+          $("g-result").classList.remove("hidden");
+          confetti(80);
+        }, 1200);
+      };
+    }
+    $("g-hide").onclick = () => {
+      $("g-result").classList.add("hidden"); $("g-form").classList.remove("hidden"); $("g-gift").textContent = "🎁";
+    };
+    $("g-back").onclick = () => location.reload();
+  }
+
+  // ---------- Painel do organizador ----------
+  async function showAdmin(gid, token) {
+    $("view-admin").classList.remove("hidden");
+    const cards = $("view-admin").querySelectorAll(".card:not(#a-error-card), .note");
+    const fail = () => { cards.forEach((c) => c.classList.add("hidden")); $("a-error-card").classList.remove("hidden"); };
+    if (!ONLINE) return fail();
+    let ok = false;
+    try { ok = await rpc("sorteio_admin_check", { p_group: gid, p_token: token }); } catch {}
+    if (!ok) return fail();
+
+    // Garante que este navegador lembra do sorteio, mesmo se o link veio de outro aparelho.
+    const list = loadGroups();
+    if (!list.some((x) => x.id === gid)) { list.unshift({ id: gid, token, name: "Amigo secreto", createdAt: Date.now() }); saveGroups(list); }
+
+    const link = groupLink(gid);
+    $("a-link").value = link;
+    $("a-mine").href = link;
+    $("a-copy").onclick = async () => {
+      try { await navigator.clipboard.writeText(link); } catch { $("a-link").select(); }
+      $("a-copy").textContent = "✓ Copiado";
+      setTimeout(() => ($("a-copy").textContent = "📋 Copiar"), 1800);
+    };
+
+    async function load() {
+      let g;
+      try { g = await rpc("sorteio_get", { p_group: gid }); } catch (e) { $("a-progress").textContent = e.message; return; }
+      if (!g) return fail();
+      document.title = "Organizador · " + g.name;
+      $("a-name").textContent = g.name + " · " + g.participants.length + " participantes";
+      const entry = loadGroups().find((x) => x.id === gid);
+      if (entry && entry.name !== g.name) { entry.name = g.name; saveGroups(loadGroups().map((x) => (x.id === gid ? entry : x))); }
+      const text = `🎁 Amigo secreto "${g.name}"!\nAbra o link, toque no seu nome e veja quem você tirou:\n${link}`;
+      $("a-wa").href = "https://wa.me/?text=" + encodeURIComponent(text);
+
+      const viewed = g.participants.filter((p) => p.viewed).length;
+      $("a-progress").textContent = `${viewed} de ${g.participants.length} já viram quem tiraram. Você vê só quem já viu, nunca o resultado.`;
+      const ul = $("a-list"); ul.innerHTML = "";
+      g.participants.forEach((p) => {
+        const li = document.createElement("li");
+        const name = document.createElement("span"); name.className = "name"; name.textContent = p.name;
+        const badge = document.createElement("span");
+        badge.className = "badge" + (p.viewed ? " ok" : p.claimed ? " mid" : "");
+        badge.textContent = p.viewed ? "✓ Já viu" : p.claimed ? "Entrou" : "Aguardando";
+        li.append(name, badge);
+        if (p.claimed) {
+          const rel = document.createElement("button");
+          rel.className = "btn ghost sm"; rel.textContent = "Liberar";
+          rel.title = "Apaga o PIN deste nome, para a pessoa certa poder escolher de novo";
+          rel.onclick = async () => {
+            if (!confirm(`Liberar o nome "${p.name}"?\n\nO PIN será apagado e a pessoa terá que criar outro.\nSe outra pessoa viu o resultado dele, use também "Refazer sorteio".`)) return;
+            try { await rpc("sorteio_admin_release", { p_group: gid, p_token: token, p_participant: p.id }); load(); }
+            catch (e) { alert(e.message); }
+          };
+          li.append(rel);
+        }
+        ul.append(li);
+      });
+    }
+
+    $("a-refresh").onclick = load;
+    $("a-redraw").onclick = async () => {
+      if (!confirm("Refazer o sorteio?\n\nTodo mundo vai tirar uma pessoa nova e precisará abrir o link de novo. Os PINs continuam os mesmos.")) return;
+      try { await rpc("sorteio_admin_redraw", { p_group: gid, p_token: token }); load(); alert("Sorteio refeito! Avise o grupo para abrir o link de novo."); }
+      catch (e) { alert(e.message); }
+    };
+    $("a-delete").onclick = async () => {
+      if (!confirm("Excluir este sorteio? Ninguém mais vai conseguir ver o resultado. Isso não pode ser desfeito.")) return;
+      try {
+        await rpc("sorteio_admin_delete", { p_group: gid, p_token: token });
+        saveGroups(loadGroups().filter((x) => x.id !== gid));
+        location.href = baseUrl();
+      } catch (e) { alert(e.message); }
+    };
+    await load();
+    setInterval(() => { if (!document.hidden) load(); }, 20000);
+  }
+
+  function renderGroupsList() {
+    const list = loadGroups();
+    $("s-groups").classList.toggle("hidden", !(ONLINE && list.length));
+    const ul = $("s-groups-list"); ul.innerHTML = "";
+    list.forEach((x) => {
+      const li = document.createElement("li");
+      const name = document.createElement("span"); name.className = "name"; name.textContent = x.name;
+      const a = document.createElement("a");
+      a.className = "btn sm"; a.textContent = "Abrir painel"; a.href = adminLink(x.id, x.token);
+      li.append(name, a); ul.append(li);
+    });
+  }
+
   // ---------- Inicialização ----------
   function init() {
+    if (location.hash.startsWith("#g=")) {
+      const params = new URLSearchParams(location.hash.slice(1));
+      let gid;
+      try { gid = shortToUuid(params.get("g")); } catch {
+        $("view-group").classList.remove("hidden"); $("g-error-card").classList.remove("hidden"); return;
+      }
+      return params.get("a") ? showAdmin(gid, params.get("a")) : showGroup(gid);
+    }
     // "#s=..." = links antigos (v1); "#..." = formato curto atual.
     const m = location.hash.match(/^#(?:s=)?([A-Za-z0-9_-]{6,})/);
     if (m) return showReveal(m[1]);
+
+    if (ONLINE) {
+      $("s-modes").classList.remove("hidden");
+      const syncMode = () => {
+        const group = document.querySelector('input[name="s-mode"]:checked').value === "group";
+        $("s-intro").innerHTML = group
+          ? "O sorteio é feito no servidor e o resultado não aparece para você. Você manda um link só e cada pessoa vê apenas quem <em>ela</em> tirou."
+          : "O sorteio acontece aqui no seu navegador e o resultado não aparece para você. Cada pessoa recebe um link que só revela quem <em>ela</em> tirou.";
+        $("s-draw").textContent = group ? "Sortear e gerar link do grupo" : "Sortear e gerar links";
+      };
+      document.querySelectorAll('input[name="s-mode"]').forEach((r) => (r.onchange = syncMode));
+      syncMode();
+    }
+    renderGroupsList();
 
     $("view-app").classList.remove("hidden");
     document.querySelectorAll(".tabs button").forEach((btn) => {
